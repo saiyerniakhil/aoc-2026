@@ -2,15 +2,85 @@ package main
 
 import (
 	"bufio"
-	"cmp"
+	"container/heap"
 	"fmt"
-	"maps"
 	"os"
-	"slices"
 	"strconv"
 )
 
-func readFileToMap(file string) map[int64]int64 {
+type Node struct {
+	Key int64
+	Val int64
+}
+
+// min and max heaps give us top 3/least 3 easily
+type MinHeap []*Node
+
+func (h MinHeap) Len() int {
+	return len(h)
+}
+
+func (h MinHeap) Less(i, j int) bool {
+	return h[i].Val < h[j].Val
+}
+
+func (h MinHeap) Swap(i, j int) {
+	h[i], h[j] = h[j], h[i]
+}
+
+func (h *MinHeap) Push(x any) {
+	item := x.(*Node)
+	*h = append(*h, item)
+}
+
+func (h *MinHeap) Pop() any {
+	old := *h
+	n := len(old)
+	item := old[n-1]
+	old[n-1] = nil
+	item.Val = -1
+	*h = old[0 : n-1]
+	return item
+}
+
+func (h *MinHeap) PopTidy() Node {
+	return *heap.Pop(h).(*Node)
+}
+
+type MaxHeap []*Node
+
+func (h MaxHeap) Len() int {
+	return len(h)
+}
+
+func (h MaxHeap) Less(i, j int) bool {
+	return h[i].Val > h[j].Val
+}
+
+func (h MaxHeap) Swap(i, j int) {
+	h[i], h[j] = h[j], h[i]
+}
+
+func (h *MaxHeap) Push(x any) {
+	item := x.(*Node)
+	*h = append(*h, item)
+}
+
+func (h *MaxHeap) Pop() any {
+	old := *h
+	n := len(old)
+	item := old[n-1]
+	old[n-1] = nil
+	item.Val = -1
+	*h = old[0 : n-1]
+	return item
+}
+
+func (h *MaxHeap) PopTidy() Node {
+	return *heap.Pop(h).(*Node)
+}
+
+func readFileToMap(file string) (minh MinHeap, maxh MaxHeap) {
 	counts := make(map[int64]int64)
 
 	f, err := os.Open(file)
@@ -29,48 +99,38 @@ func readFileToMap(file string) map[int64]int64 {
 		} else {
 			fmt.Printf("invalid char: %s", text)
 		}
-
 	}
-	return counts
+
+	countMinHeap := make(MinHeap, len(counts))
+	countMaxHeap := make(MaxHeap, len(counts))
+	i := 0
+	for key, val := range counts {
+		countMinHeap[i] = &Node{
+			Key: key,
+			Val: val,
+		}
+		countMaxHeap[i] = &Node{
+			Key: key,
+			Val: val,
+		}
+		i++
+	}
+
+	heap.Init(&countMinHeap)
+	heap.Init(&countMaxHeap)
+	return countMinHeap, countMaxHeap
 }
 
 func main() {
 	files := []string{"sample.txt", "input.txt"}
 	for _, i := range files {
-		fmt.Println(i)
+		fmt.Printf("\n[%s]\n", i)
 		fmt.Println("=======")
-		counts := readFileToMap(i)
-		keys := slices.Collect(maps.Keys(counts))
-		slices.SortFunc(keys, func(a, b int64) int {
-			// multiply with -1 for descending order
-			return -1 * cmp.Compare(counts[a], counts[b])
-		})
-		top := 3
-		highestProduct := 1
-		for _, k1 := range keys {
-			if top == 0 {
-				break
-			}
-			fmt.Println(top, k1)
-			highestProduct = highestProduct * int(k1)
-			top--
-		}
-		fmt.Println("highest: ", highestProduct)
-		least := 3
-		keys = slices.Collect(maps.Keys(counts))
-		slices.SortFunc(keys, func(a, b int64) int {
-			return cmp.Compare(counts[a], counts[b])
-		})
-		leastProduct := 1
-		for _, k2 := range keys {
-			if least == 0 {
-				break
-			}
-			fmt.Println(least, k2)
-			leastProduct = leastProduct * int(k2)
-			least--
-		}
-		fmt.Println("least: ", leastProduct)
+		minh, maxh := readFileToMap(i)
+
+		fmt.Println("highest: ", (maxh.PopTidy().Key)*(maxh.PopTidy().Key)*(maxh.PopTidy().Key))
+
+		fmt.Println("least: ", (minh.PopTidy().Key)*(minh.PopTidy().Key)*(minh.PopTidy().Key))
 	}
 
 }
